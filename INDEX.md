@@ -31,12 +31,14 @@
 - `infrastructure/observability.md` — telemetry, W3C trace propagation from SPA to subscribers, sampling and ingestion caps, alerts by criticality, availability tests, dashboards; used when planning monitoring or alerts
 - `infrastructure/sizing.md` — sizing and cost rules: workload profile, environment profiles, availability and redundancy by criticality, tiers, cold starts, cost estimate, performance test; used when choosing service tiers or estimating costs
 - `infrastructure/terraform.md` — Terraform and Terragrunt rules: folder layout, units, configuration levels, access unit for role assignments, modules, remote state, deletion protection, applying; used when planning or writing infrastructure code
+- `infrastructure/environment-rollout.md` — order of environments: test first and end to end, production built close to go-live with a rehearsal release, admin steps with lead time, pausing an idle production; used when planning which environments to build and when
 
 ## pipeline
 - `pipeline/azure-devops.md` — Azure DevOps pipeline rules: folder layout, stages, jobs, steps, scripts, variables, environments, migrations and security; used when planning or writing pipeline YAML, templates or scripts
 - `pipeline/github-actions.md` — GitHub Actions rules: layout, entry points, reusable workflows, scripts, OIDC and permissions, environments and promotion mechanics, migrations, security; used when planning or writing GitHub Actions workflows
 - `pipeline/quality-gates.md` — merge-blocking PR gates: build and tests, SonarCloud, GHAS and Trivy, substitutes without them, ZAP, thresholds, hotfix exceptions; used when deciding which pipeline checks must pass before merge
 - `pipeline/release.md` — promotion (tag or environment branches, never a rebuild), one stage per approval, state checks before slot swaps, performance test before critical go-lives; used when planning deploy, promotion or release changes
+- `pipeline/cd-flow.md` — fast continuous delivery: build at the push behind a guard, change detection against what the environment runs, infrastructure only on infrastructure changes, checks sized to the environment, measured run times, actor-bound credentials; used when planning or changing a CD workflow or its run time
 
 ## security
 - `security/compliance.md` — GDPR, ISO 27001, Microsoft first, regions, backups, classification levels, one-person teams, audit trail, threat models, evidence; used when planning personal data, dependencies, trust boundaries, backups or audits
