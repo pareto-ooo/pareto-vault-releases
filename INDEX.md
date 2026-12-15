@@ -46,7 +46,14 @@
 - `security/security.md` — security principles and rules for authentication, authorization, tenancy, role recovery, TLS, secrets, cryptography, Azure, input handling, logging and supply chain; used when planning security-sensitive work or a review
 
 ## root
-- `local-development.md` — local development in containers: Docker Desktop, a dev container per repo, emulated services, Aspire or Compose, one start command, own Entra login, seed data; used when setting up how a project runs on a laptop
+- `local-development.md` — local development in containers: Docker Desktop, a dev container per repo, emulated services, Aspire or Compose, one start command, own Entra login, seed data, a feedback loop with automatic restarts and the pipeline's checks run locally before a push; used when setting up how a project runs on a laptop
 - `project-folder-layout.md` — [cross-cutting] top-level repository layout: code/, infrastructure/, pipeline/, docs/, what may live at the root, tool configuration and migrations; used when creating a repository or deciding where a new file goes
 - `project-records.md` — [cross-cutting] where a project records what the vault asks: project definition, client substitutions, build readiness, decision records, architecture overview, diagrams; used when any rule asks a project to record something
 - `prototype.md` — throwaway discovery prototypes on @pareto4/ui-vue: output, language, styling, layout, interaction level, sample data; used when planning discovery-phase mockups, never for the real build
+
+## data-platform
+- `data-platform/data-platform-migration-method.md` — migrating a data warehouse or its loads: inventory, analytics or operational-sync classification, complexity score, waves, parallel run, cut-over; used when planning a data platform migration
+- `data-platform/data-platform-reconciliation-testing.md` — proving a data flow correct: test levels, old-against-new comparison, tolerances, explained differences, evidence; used when planning tests or acceptance of a data flow
+- `data-platform/data-platform-layering-and-modelling.md` — bronze, silver and gold layers, idempotent loads, history and keys, dimensional gold, in-platform naming, data quality, run control; used when designing tables or loads on a data platform
+- `data-platform/data-platform-fabric.md` — Microsoft Fabric: workspaces, capacities, Lakehouse or Warehouse, gateway ingestion, Git and deployment, Terraform coverage, access, tenant settings, semantic models; used when planning work on Fabric
+- `data-platform/data-platform-agent-rules.md` — AI assistants in data work: code and schema not rows, aggregated results, own identity and sandbox, reviewed pull requests; used when an assistant helps build or migrate a data platform

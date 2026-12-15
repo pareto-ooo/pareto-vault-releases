@@ -45,6 +45,14 @@ How a developer runs an application on their laptop. The application, its toolch
 - **The deployable image runs locally.** Besides running from source for debugging, the application can be started from the same container definition the pipeline builds, so the image is exercised before it is deployed.
 - **Local orchestration never deploys.** The AppHost and the Compose file are for local development only. Deployment to Azure goes through Terraform and the project's pipeline, never through the publish features of a local orchestrator.
 
+## Feedback loop
+
+- **A change shows without a manual restart.** The start command runs the application under its watcher: `dotnet watch` with hot reload for an Aspire AppHost, the dev server for a web app. When hot reload cannot apply an edit, the watcher restarts the application by itself (`DOTNET_WATCH_RESTART_ON_RUDE_EDIT=1`), and the start command starts the watcher again after it crashes.
+- **Local data survives a restart.** Backing services run as persistent containers on named volumes, and the start command applies the database migrations before the application starts, so a manual test carries on after a restart. Deleting the volumes still loses nothing that the seed does not recreate.
+- **The pipeline's checks run on the laptop.** One script in the repository runs the checks the pull request runs, with the same commands and pipeline scripts, for what changed since the main branch: the build with warnings as errors, the tests, lint and type checks, the secret scan and the API contract check against the last release. Slow suites, such as tests against a real database, run only when their area changed. A pre-push hook runs the quick part of it; the README documents both.
+- **Push a finished batch, not each fix.** Test changes in the running application, run the local check when the batch is done, then push once. Every push to a branch with an open pull request starts the pipeline again, so the pipeline confirms a batch instead of testing each step of it.
+- **Changed screens are tried in a real browser before the pull request.** Tests that do not run in a browser miss what only a browser enforces, such as a CORS preflight that refuses a method.
+
 ## Configuration and secrets
 
 - **The application authenticates with the developer's own Entra ID login.** Locally, the same managed identity code path uses the developer's Azure sign-in, so it reads the development Key Vault and other development resources without secrets in files.
