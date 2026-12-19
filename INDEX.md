@@ -39,6 +39,7 @@
 - `pipeline/quality-gates.md` — merge-blocking PR gates: build and tests, SonarCloud, GHAS and Trivy, substitutes without them, ZAP, thresholds, hotfix exceptions; used when deciding which pipeline checks must pass before merge
 - `pipeline/release.md` — promotion (tag or environment branches, never a rebuild), one stage per approval, state checks before slot swaps, performance test before critical go-lives; used when planning deploy, promotion or release changes
 - `pipeline/cd-flow.md` — fast continuous delivery: build at the push behind a guard, change detection against what the environment runs, infrastructure only on infrastructure changes, checks sized to the environment, measured run times, actor-bound credentials; used when planning or changing a CD workflow or its run time
+- `pipeline/deploy-units.md` — one deploy unit per pull request: review fixes, owner configuration and test fixes as commits on it, deployments counted before a merge, owner steps listed at the start, a pre-merge counterpart for every deployed-only test, one owner question per unit; used when planning waves, opening or merging pull requests where a merge deploys
 
 ## security
 - `security/compliance.md` — GDPR, ISO 27001, Microsoft first, regions, backups, classification levels, one-person teams, audit trail, threat models, evidence; used when planning personal data, dependencies, trust boundaries, backups or audits
