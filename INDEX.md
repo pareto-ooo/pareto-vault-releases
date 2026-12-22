@@ -15,7 +15,7 @@
 - `code-standards/coding-standards-all-languages.md` — ground-truth principles for all code: philosophy, change discipline, layered architecture, naming, comments, code smells, errors and testing; used when planning or writing code in any language
 - `code-standards/coding-standards-csharp.md` — C#/.NET specifics: stack, file layout, async, DI, logging, mappers, time and money, EF Core entities, repositories and migrations; used when planning or writing C# code or EF Core data access
 - `code-standards/coding-standards-sql.md` — SQL style: uppercase keywords, PascalCase aliases, explicit columns, leading commas, joins, no DISTINCT or UNION for grouping, CTEs over subqueries; used when writing or reviewing any SQL query or view
-- `code-standards/coding-standards-vuejs.md` — Vue 3 + TypeScript: script setup, @pareto4/ui-vue, Pinia, routing, screens, API access, i18n, accessibility (WCAG 2.2 AA where law requires), done; used when planning or writing Vue frontend code
+- `code-standards/coding-standards-vuejs.md` — Vue 3 + TypeScript: script setup, @pareto4/ui-vue, state, routing, lists, notifications, record pages, API access, i18n, accessibility, done; used when planning or writing Vue frontend code
 - `code-standards/source-control.md` — Conventional Commits, branch naming, pull request and squash-merge rules, SemVer releases as tags on main; used when planning commits, branches, pull requests or a version bump
 - `code-standards/testing-strategy.md` — test levels beyond the unit test: integration, contract (OpenAPI, event schemas), end-to-end, performance, acceptance, test environments and data; used when planning tests or a QA approach
 

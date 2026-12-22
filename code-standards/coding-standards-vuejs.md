@@ -39,7 +39,7 @@ The rules below are the ones most often broken. Each is explained in its section
 - Pinia, only when the app has state shared across screens (see [State management](#state-management))
 - Vue Router
 - vue-i18n
-- `@pareto4/ui-vue` design system, styled with Tailwind CSS v4
+- `@pareto4/ui-vue` design system, version 0.6.0 or higher, styled with Tailwind CSS v4
 - Vitest, Vue Test Utils and happy-dom (jsdom for axe checks)
 - MSW for mocking the network in tests
 - Playwright
@@ -110,7 +110,7 @@ The app is a browser-only single-page app. No SSR, no Nuxt.
 - **Imports use the `@/` alias** for anything outside the current folder. No `../../` chains.
 - **Named exports only.** Default exports exist only where a tool requires them: `.vue` files and config files (`vite.config.ts`).
 - **`main.ts` wires the app in a fixed order.** Pinia, when the app uses it, before the router (guards use stores), then `app.config.errorHandler`, then the `vite:preloadError` listener, then `mount()` last.
-- **`App.vue` holds the shell only.** Layout, the router view and app-wide hosts (`UiDialogHost`). No feature code.
+- **`App.vue` holds the shell only.** Layout, the router view and app-wide hosts (`UiDialogHost`, `UiToastHost`). No feature code.
 
 ## Shared building blocks
 
@@ -305,14 +305,14 @@ export const useSessionStore = defineStore('session', () => {
 import type { LocationQuery } from 'vue-router'
 
 export interface CustomerListQuery {
-  search: string
-  page: number
+  q: string
+  cursor: string | null
 }
 
 export function parseCustomerListQuery(query: LocationQuery): CustomerListQuery {
-  const search = typeof query.search === 'string' ? query.search : ''
-  const page = typeof query.page === 'string' ? Number.parseInt(query.page, 10) : 1
-  return { search, page: Number.isInteger(page) && page > 0 ? page : 1 }
+  const q = typeof query.q === 'string' ? query.q : ''
+  const cursor = typeof query.cursor === 'string' && query.cursor !== '' ? query.cursor : null
+  return { q, cursor }
 }
 ```
 
@@ -456,7 +456,7 @@ export function useDebouncedText(source: MaybeRefOrGetter<string>, delayMs: numb
 - **Template expressions stay simple.** A property, a single comparison or one call. No `filter`, `sort` or `map` in a template. Anything more becomes a named `computed`.
 - **Directive shorthands always**: `:`, `@` and `#`.
 - **Components are PascalCase and self-closing in templates** (`<CustomerCard />`).
-- **Interactive elements are real elements.** `button` for actions, `RouterLink` or `a` for navigation. No click handlers on a `div` or `span`.
+- **Interactive elements are real elements.** `button` for actions, `RouterLink` or `a` for navigation. No click handlers on a `div` or `span`. The `row-click` event of `UiDataTable` is only a shortcut for the mouse, next to a real link in the row (see [Lists](#lists)).
 - **User-facing text comes from vue-i18n** (`t('customers.search')`), also in an app with one language. The languages an app ships and its default locale are recorded in the project definition (`project-records`). This includes `aria-label`, `title` and `placeholder`. No hard-coded strings in templates.
 - **No inline `style` attribute**, except for a value computed at runtime (a progress bar width).
 
@@ -484,7 +484,7 @@ State lives in the smallest place that works. Take the first row that fits.
 | Passed between a parent and its children | Props down, events up, `defineModel` for a form value |
 | Logic or server data that one screen uses | A composable, with fresh state per caller (`useCustomer(id)`) |
 | Context for one subtree (a form group, a dialog host) | `provide`/`inject` |
-| View state: filters, sorting, paging, the selected tab | The URL, as query parameters |
+| View state: filters, sorting, paging, the selected tab | The URL, as query parameters, except personal data (see [Security](#security)) |
 | Read or changed by more than one screen, or must survive navigation | A Pinia store |
 
 - **Pinia is not the default.** A store is a shared singleton that lives as long as the app. It costs indirection, global state and test setup, so it needs a reason. Typical reasons: the signed-in user and permissions that the route guard reads, a selection or draft built up across several screens, server data that several screens show and that is cached on purpose.
@@ -540,9 +540,73 @@ The defaults for how screens are laid out and how they talk to the user. A proje
 - **Navigation is at most two levels deep.** A detail screen has a back link to its list, and the list restores its filters from the URL.
 - **No product tour and no help page by default.** Empty states guide first use.
 - **An empty state is one sentence and the one action that resolves it**, shown with `UiEmptyState`: "No customers yet" with New customer, "No customers match these filters" with Clear filters. A list that is empty and a list emptied by its filters are different states with different actions.
-- **Feedback appears where the action happened.** Field and form errors are inline at the field. A conflict or stale data is an inline alert on the screen with the action that resolves it (Reload).
-- **Success is an inline status line** next to the action that caused it, with `role="status"` so it is announced, and it clears on the next action. The kit has no toast; a toast is proposed to `@pareto4/ui-vue`, never hand-written.
-- **A destructive action is confirmed in a kit dialog** (`useDialog().confirm`) that names what will be lost.
+- **Lists, notifications and record pages** follow the three sections below. They need version 0.6.0 of the kit.
+
+### Lists
+
+**Which list gets what**
+
+| List | Header filters | Sorting |
+| --- | --- | --- |
+| A list that is a screen, or a tab or view of one | Yes | Yes |
+| A small table inside a record (lines, contacts, history) | No | At most |
+| An entry grid, where people type in the cells | No | No |
+| A board, or a queue of items to decide on one by one | No, filters stand above it | No |
+
+- **A list is a `UiDataTable`** with the `filter` of each column in its header, a sort by a click on the column name, and Clear. No separate filter block or search field stands above it. A column that cannot be filtered or sorted in a useful way has neither.
+- **The filter fits the data:** text for names and numbers, `date` and `amount` as a range from and to, `select` with more than one choice for a status or kind. A text filter that searches more than its own column says so in its placeholder.
+- **The server filters, sorts and pages** (`api`), so the table gets `manual-sort` and the app never filters or sorts a page of rows. Only a short list that its endpoint returns whole may be filtered and sorted in the browser.
+- **The view is in the URL:** filters, sort and cursor, under the API's parameter names. The same address gives the same view. An invalid value is dropped, never an error. A change of a filter or of the sort drops the cursor.
+- **Personal data stays out of the URL** (see [Security](#security)). A filter on a person carries the person's ID. A search text for people, and a cursor of a list sorted on their names, stay in the screen's state.
+- **Paging is First page and Next page** below the table, because the API pages by cursor. When no sort is chosen, a line below the table names the default order.
+- **A list uses the full width** of the page, without a maximum width.
+- **On a phone** the filters are behind one Filters button (`UiTableFilters`, with `hide-filters` on the table). It offers every filter, also of the columns the phone leaves out. The table keeps the name, the most important value and the row buttons.
+- **A click on a row opens the record's page,** never a dialog. The first cell holds a `RouterLink` to the same page, for the keyboard and for a new tab. A record without a page of its own gets no row click (`:clickable="false"`), only its buttons.
+- **The row buttons are always visible.** A pencil opens the record for editing at once and shows only when the API says that this person may edit this record. An eye opens a quick look in a dialog, without leaving the list. Each has a `title` that names the record.
+- **The first load shows a loading text in the table.** After that the rows stay, dimmed (`busy`), while new results load.
+- **A row whose record is being processed shows it in the row:** a spinner with a short text in place of the values that are not there yet. The row fills in by itself. It follows its own record and does not load the list again.
+- **An empty list and a list emptied by its filters are different states.** The header filters stay visible in both, so a filter can always be changed.
+
+### Notifications
+
+What happened decides the form. Nothing else does.
+
+| What happened | Form | Kit |
+| --- | --- | --- |
+| It worked | A toast, about 5 seconds | `useToast().success` |
+| Something failed, or the person has to act | A banner at the top of the page that stays until it is solved | None yet, see below |
+| The app needs a decision first (delete, continue although something looks wrong) | A dialog | `useDialog().confirm` |
+| A field is missing or wrong | Text at the field | The input's `error` prop |
+
+- **A toast never carries** an error, a question, a link or button, or something the person must remember or act on. It goes away by itself, so whoever misses it must lose nothing. It is one short sentence that names the record: "Approved: Example Ltd."
+- **A banner says what is wrong and holds the action that solves it** (Reload, Try again, Approve). It has `role="alert"` when it appears after an action. While a dialog is open, its failures are at the top of that dialog. A list that cannot be loaded says so in the place of its rows.
+- **An inline status line (`role="status"`) shows a state, not a success:** work that is running, a value saved while typing, what happens next with a record that stays open, or a result with a link to continue with.
+- **A dialog asks before something is written.** A destructive action names what will be lost.
+- **Toasts are announced politely, pause while hovered or focused, and can be closed by hand.** `UiToastHost` does this. It is mounted once in `App.vue`, and an app never builds a toast itself. No text is announced twice, so a toast has no status line beside it.
+
+### Record pages
+
+- **A record page is built from cards** (`UiCard`), one per subject and each with a title, on the soft background (`bg-surface`). A record with a source document shows its details and the document in two cards side by side, and below each other on a narrow screen.
+- **The page's actions stand together** at the end of the card they act on. An action that this person may not use is left out. An action that is not possible yet is disabled, with the reason beside it.
+- **Save first, then decide.** An action that decides on a record (complete, approve) saves unsaved changes first and decides on the saved version, in one press. A refused save or a change by someone else stops the decision, and the page says that nothing was decided. A question to the person comes before the save.
+- **Typing is never lost.** What is typed while a save runs stays. While a decision runs, the form is read-only.
+- **A record closes when it is done.** The person returns to where they came from, with its filters, the focus goes to the title of that page, and a toast says what happened. When something is still open the record stays, and a banner says what.
+- **Leaving a page with unsaved changes asks first,** in a dialog, also on the way to another record on the same screen.
+- **A page follows background work by itself,** without a reload (`background-jobs`). It shows that the work runs and, when known, how long it usually takes. The result fills only fields the person left empty. Following pauses while a save or decision runs and stops after a set time, and then the page says so and offers to check again. Work that ends without a press ends with a toast, or with a banner when it failed.
+- **Only the page's own container scrolls** (the body of `UiPage`), never the document. An element with its own scrolling is positioned (`relative`), or hidden texts inside it make the document taller than the window. This is checked in a real browser, because a simulated DOM has no layout.
+
+### Not in the kit yet
+
+As of version 0.6.0. Each is proposed to `@pareto4/ui-vue`. Until it is there, an app does what the table says, in one shared component and never per screen.
+
+| Missing | Until then |
+| --- | --- |
+| A banner | One component in `src/shared/` with the kit's danger and warning tokens |
+| A card with a soft background | `UiCard` with the class `bg-surface!` |
+| Row actions that are always visible (the `#actions` slot shows them on hover only) | A last column of the app's own with `UiIconButton` |
+| Paging by cursor (`UiPagination` counts pages) | Two `UiButton`s |
+| A row that shows it is being processed | `UiSpinner` and a text in the cell |
+| A header filter whose choices are searched on the server | The `#filter-<columnKey>` slot |
 
 ## API access
 
