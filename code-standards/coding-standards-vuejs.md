@@ -431,6 +431,7 @@ export function useDebouncedText(source: MaybeRefOrGetter<string>, delayMs: numb
 - **Business validation belongs to the API.** The frontend checks only what makes a request pointless, such as an empty required field. That check is a `computed` in the form. It disables the submit button, and the field shows the kit input's error state once it has been touched, never before.
 - **Server validation errors arrive as `error.code === 'validation'`.** `error.validationErrors` holds i18n codes per request member. The HTTP core builds it from the API's `validationErrors` entries: the entry's `field` (a dotted path for nested members) is the key, and its `code` is the i18n code. The form shows each translated message at its field.
 - **A submit button is disabled while its request is `loading`**, so a double click never sends twice.
+- **A group of fields is a `fieldset` with a `legend`, and the `legend` has its own space below it** (`mb-3` or `mb-4`). A `legend` takes no part in the `gap` of its `fieldset`, so without it the heading stands on the first field.
 
 ## Reactivity
 
@@ -535,6 +536,9 @@ These rules apply once the app uses Pinia.
 The defaults for how screens are laid out and how they talk to the user. A project that needs something else records the decision.
 
 - **Desktop first, never broken on a phone.** The primary target is an office laptop in a current Edge or Chrome. Layouts reflow to one column on narrow screens at Tailwind's default breakpoints, so nothing breaks on a phone. A phone-specific design is a project decision, and so are custom breakpoints.
+- **The box decides, not the window.** Beside an open menu a card is much narrower than the window. A table inside a record becomes one block per row as soon as it does not fit its own box, so every value and every button is reached without scrolling sideways. A layout that measures text measures again once the app's font has loaded.
+- **Every page is looked at in five widths:** 390, 500, 768, 1024 and 1600 pixels, in a real browser.
+- **One button component for the whole app** chooses the size: small on a wide window, at least 44 pixels high on a phone. A screen never chooses a size, and a lint rule refuses the kit's button elsewhere.
 - **The app shell is `UiAppShell` with `UiSidebar` as the only main navigation.** Each main section is a sidebar parent item whose screens are its `children`; the user expands and collapses it, and the section holding the current screen opens by itself. The signed-in user and sign-out sit in its footer. There is no second navigation bar.
 - **The sidebar shows only what the user may use.** A main section appears only when the user's rights allow at least one screen under it, and it lists only those screens. Nothing is shown disabled.
 - **Navigation is at most two levels deep.** A detail screen has a back link to its list, and the list restores its filters from the URL.
@@ -582,6 +586,7 @@ What happened decides the form. Nothing else does.
 - **A banner says what is wrong and holds the action that solves it** (Reload, Try again, Approve). It has `role="alert"` when it appears after an action. While a dialog is open, its failures are at the top of that dialog. A list that cannot be loaded says so in the place of its rows.
 - **An inline status line (`role="status"`) shows a state, not a success:** work that is running, a value saved while typing, what happens next with a record that stays open, or a result with a link to continue with.
 - **A dialog asks before something is written.** A destructive action names what will be lost.
+- **A question belongs to the page that asks it.** When the page or its record is gone, the question closes and counts as Cancel. Otherwise a yes acts on a record the person no longer sees.
 - **Toasts are announced politely, pause while hovered or focused, and can be closed by hand.** `UiToastHost` does this. It is mounted once in `App.vue`, and an app never builds a toast itself. No text is announced twice, so a toast has no status line beside it.
 
 ### Record pages
@@ -591,9 +596,44 @@ What happened decides the form. Nothing else does.
 - **Save first, then decide.** An action that decides on a record (complete, approve) saves unsaved changes first and decides on the saved version, in one press. A refused save or a change by someone else stops the decision, and the page says that nothing was decided. A question to the person comes before the save.
 - **Typing is never lost.** What is typed while a save runs stays. While a decision runs, the form is read-only.
 - **A record closes when it is done.** The person returns to where they came from, with its filters, the focus goes to the title of that page, and a toast says what happened. When something is still open the record stays, and a banner says what.
-- **Leaving a page with unsaved changes asks first,** in a dialog, also on the way to another record on the same screen.
+- **Leaving a page with unsaved changes asks first,** in a dialog, also on the way to another record on the same screen. It asks once, for all forms on the page together, and for every way out: a link, Back, the menu, Cancel, signing out and closing the tab. While a save runs nobody is asked: the page waits for the save and asks only when it was refused.
+- **A record page has a Close button at the top and at the bottom.** With unsaved changes it reads "Save and close". On a page with several forms it saves them in their order. When a save is refused, or its answer brings news from someone else, it stops there and the page stays open. What was saved before that stays saved.
 - **A page follows background work by itself,** without a reload (`background-jobs`). It shows that the work runs and, when known, how long it usually takes. The result fills only fields the person left empty. Following pauses while a save or decision runs and stops after a set time, and then the page says so and offers to check again. Work that ends without a press ends with a toast, or with a banner when it failed.
 - **Only the page's own container scrolls** (the body of `UiPage`), never the document. An element with its own scrolling is positioned (`relative`), or hidden texts inside it make the document taller than the window. This is checked in a real browser, because a simulated DOM has no layout.
+
+### When a save does not go as planned
+
+Most faults in a page that saves come from something that happens while a request runs. The solutions live in shared composables, never per screen.
+
+**Someone else changed the record.** Every record that two people can edit carries a version, and every save sends the version the form was opened with, never a newer one the page read since. When the API refuses the save (`conflict`), the page reads the record again and then:
+
+| What the other person changed | What the page does |
+| --- | --- |
+| Nothing this form sends | Saves again with the new version, a few times at most. The person sees one save |
+| Fields this person did not touch | Takes over the new values, keeps what was typed, says what changed, and lets the person save again |
+| A field this person changed too | Keeps what was typed and shows the other value at the field. The person chooses |
+| The record may no longer be edited, or is gone | Says so, and keeps what was typed readable |
+
+**The answer is lost** (no connection, a timeout). The save may have been stored.
+
+- The same press again sends the same idempotency key, so nothing is made twice.
+- Any other way on is held back until a read that **worked** has shown how things stand. Opening the window again, Cancel or a failed read does not end the doubt.
+- The page says what it does not know: "This may have been saved. Check the list first."
+
+**Two writes run at the same time** on one page. An answer made beside another write is not the newest state of the record. The page does not take it over and reads the record again.
+
+**Before a page that writes is done,** each of its writes has an answer to these questions, and a test for every one that applies:
+
+1. Pressed twice: is one request sent?
+2. The person leaves while it runs: is it finished, and do they hear how it ended?
+3. Refused: does the text stay, does a banner say why, and is the focus there?
+4. The answer is lost: can anything be made twice?
+5. Changed by someone else: is anything lost, of either person?
+6. The answer changes a field nobody touched: does the form follow, so that the next save does not send the old value back?
+7. Another record is open when the answer comes: does nothing of the first one appear on it?
+8. The write worked and the read after it fails: does the page show what was saved?
+9. Something else was typed on the page: is it asked about before the request, not after it?
+10. Where is the focus afterwards, also when the button that was pressed is gone?
 
 ### Not in the kit yet
 
@@ -607,6 +647,9 @@ As of version 0.6.0. Each is proposed to `@pareto4/ui-vue`. Until it is there, a
 | Paging by cursor (`UiPagination` counts pages) | Two `UiButton`s |
 | A row that shows it is being processed | `UiSpinner` and a text in the cell |
 | A header filter whose choices are searched on the server | The `#filter-<columnKey>` slot |
+| A question the app can close (`useDialog().confirm` stays open when its page is gone) | One composable and one host in `src/shared/` on `UiModal`, and a lint rule that refuses `useDialog` |
+| A button that chooses its size by the width of the window | One component in `src/shared/` on `UiButton` |
+| A table that becomes blocks when it does not fit its box | One component in `src/shared/` on `UiDataTable` |
 
 ## API access
 
@@ -722,6 +765,9 @@ The rules below are enforced by lint or the compiler. Every other rule in this d
 - **Naming.** `describe` names the component or function, a nested `describe` the method or interaction, and `it` the state and expected behavior. Together they read as `MethodName_StateUnderTest_ExpectedBehavior`.
 - **`mount`, not `shallowMount`.** Child components stay real.
 - **Mock only the network, with MSW.** The HTTP core stays real in every test, so its error mapping is tested too. The MSW server and shared handlers live in `tests/msw/`. A test overrides a handler with `server.use()` for its own case.
+- **A made-up answer is held to the API's OpenAPI document.** A shared helper fails the test when an answer leaves out a field the document requires, so a test never passes on an answer the API cannot give.
+- **A page with more than one write also gets a random walk:** a test that presses, types, leaves, refuses and loses answers in a random order, and checks after every step that nothing typed is lost and nothing is made twice. It walks from a fixed seed, so a failure can be repeated.
+- **What a simulated DOM cannot show is checked in a real browser before the merge:** layout, scrolling, fonts and the Content-Security-Policy. The built app runs behind its real web server configuration, with made-up answers. An end-to-end test that only runs after the deployment shares its steps with such a check, so a changed screen shows up before the merge.
 - **Elements are found by `data-testid`**, from a per-feature constants file (`customer-test-ids.ts`), named `<feature>-<screen>-<element>`. Visible text is only used to assert content.
 - **Interactions are awaited.** `await trigger()` and `await setValue()`, then `await flushPromises()` for mocked async work. A single `nextTick` is for a state change the test made itself.
 - **A composable that uses lifecycle hooks or `inject` is tested inside a host component** (`withSetup` from `tests/helpers/with-setup.ts`). Other composables are called directly.
